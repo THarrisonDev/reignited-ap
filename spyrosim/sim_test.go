@@ -1,6 +1,6 @@
 // Author: Tim Harrison
 // Created: 2026-09-26
-// Updated: 2026-11-13
+// Updated: 2026-12-22
 
 package main
 
@@ -103,7 +103,7 @@ func TestSpyro1VanillaReachesEverything(t *testing.T) {
 }
 
 func TestSpyro1WaitsForLevelKeys(t *testing.T) {
-	s := newTestSim(t, slotOf("spyro1", map[string]int{"level_locks": 1},
+	s := newTestSim(t, slotOf("spyro1", map[string]int{"level_locks": 1, "guidebook_fast_travel": 1},
 		keyedTo("Stone Hill", "Dark Hollow", "Town Square", "Sunny Flight", "Toasty"), 0))
 	playAll(s)
 	reportHas(t, s, "Spyro 1: Stone Hill: needs Spyro 1: Stone Hill Key")
@@ -119,7 +119,7 @@ func TestSpyro1WaitsForLevelKeys(t *testing.T) {
 }
 
 func TestHubOpensOnAnyChildKey(t *testing.T) {
-	s := newTestSim(t, slotOf("spyro1", map[string]int{"level_locks": 1},
+	s := newTestSim(t, slotOf("spyro1", map[string]int{"level_locks": 1, "guidebook_fast_travel": 1},
 		keyedTo("Artisans", "Dry Canyon"), 0))
 	artisans := levelNamed(t, s, "Artisans")
 	keepers := levelNamed(t, s, "Peace Keepers")
@@ -138,8 +138,60 @@ func TestHubOpensOnAnyChildKey(t *testing.T) {
 	}
 }
 
-func TestNonHubLevelsKeepTheirOwnRules(t *testing.T) {
+func TestHubStaysShutOnChildKeyWithoutGuideBookTravel(t *testing.T) {
+	s := newTestSim(t, slotOf("spyro1",
+		map[string]int{"level_locks": 1, "guidebook_fast_travel": 0},
+		keyedTo("Dry Canyon", "Stone Hill"), 0))
+	s.Receive("Spyro 1: Dry Canyon Key")
+	if why := s.Shut(levelNamed(t, s, "Peace Keepers")); why != "needs 10 dragons (has 0)" {
+		t.Errorf("Peace Keepers with fast travel off: %q, want its gate", why)
+	}
+	if why := s.Shut(levelNamed(t, s, "Dry Canyon")); why != "Peace Keepers is shut" {
+		t.Errorf("Dry Canyon without its hub: %q, want its shut parent", why)
+	}
+	s.Receive("Spyro 1: Stone Hill Key")
+	if why := s.Shut(levelNamed(t, s, "Stone Hill")); why != "" {
+		t.Errorf("Stone Hill did not open on its own key: %q", why)
+	}
+}
+
+func TestOpenWorldImpliesGuideBookFastTravel(t *testing.T) {
+	s := newTestSim(t, slotOf("spyro1",
+		map[string]int{"level_locks": 1, "open_world": 1, "guidebook_fast_travel": 0},
+		keyedTo("Dry Canyon"), 0))
+	s.Receive("Spyro 1: Dry Canyon Key")
+	if why := s.Shut(levelNamed(t, s, "Peace Keepers")); why != "" {
+		t.Errorf("Peace Keepers shut on a child key under Open World: %q", why)
+	}
+}
+
+func TestLegacySlotWithoutGuideBookTravelKeyOpensHub(t *testing.T) {
 	s := newTestSim(t, slotOf("spyro1", map[string]int{"level_locks": 1},
+		keyedTo("Dry Canyon"), 0))
+	s.Receive("Spyro 1: Dry Canyon Key")
+	if why := s.Shut(levelNamed(t, s, "Peace Keepers")); why != "" {
+		t.Errorf("legacy slot shut Peace Keepers on a child key: %q", why)
+	}
+}
+
+func TestSpyro2GuideBookFastTravelGatesHub(t *testing.T) {
+	for _, fast := range []int{0, 1} {
+		slot := lockedSlot(t, "spyro2")
+		slot.Games["spyro2"].Options["guidebook_fast_travel"] = fast
+		s := newTestSim(t, slot)
+		s.Receive("Spyro 2: Cloud Temples Key")
+		why := s.Shut(levelNamed(t, s, "Winter Tundra"))
+		if fast == 1 && why != "" {
+			t.Errorf("fast travel on: Winter Tundra shut: %q", why)
+		}
+		if fast == 0 && why == "" {
+			t.Error("fast travel off: Winter Tundra opened on a child key")
+		}
+	}
+}
+
+func TestNonHubLevelsKeepTheirOwnRules(t *testing.T) {
+	s := newTestSim(t, slotOf("spyro1", map[string]int{"level_locks": 1, "guidebook_fast_travel": 1},
 		keyedTo("Dry Canyon", "Ice Cavern", "Toasty"), 0))
 	s.Receive("Spyro 1: Dry Canyon Key")
 	if why := s.Shut(levelNamed(t, s, "Peace Keepers")); why != "" {
@@ -156,7 +208,8 @@ func TestNonHubLevelsKeepTheirOwnRules(t *testing.T) {
 
 func TestHubStaysShutWithNoKeys(t *testing.T) {
 	for _, slot := range []SlotData{
-		slotOf("spyro1", map[string]int{"level_locks": 1}, keyedTo("Dry Canyon"), 0),
+		slotOf("spyro1", map[string]int{"level_locks": 1, "guidebook_fast_travel": 1},
+			keyedTo("Dry Canyon"), 0),
 		slotOf("spyro1", nil, nil, 0),
 	} {
 		s := newTestSim(t, slot)
@@ -323,7 +376,7 @@ func lockedSlot(t *testing.T, key string) SlotData {
 			keys[l.Name] = g.Prefix + l.Name + " Key"
 		}
 	}
-	return slotOf(key, map[string]int{"level_locks": 1}, keys, 0)
+	return slotOf(key, map[string]int{"level_locks": 1, "guidebook_fast_travel": 1}, keys, 0)
 }
 
 func TestSpyro3EggPortalsAndCompanions(t *testing.T) {
@@ -394,7 +447,7 @@ func TestSpyro1FlightCompleteHoldsAnItem(t *testing.T) {
 		100012: "Spyro 1: Town Square Key",
 		100013: "Spyro 1: Toasty Key",
 	}
-	s := newTestSim(t, slotOf("spyro1", map[string]int{"level_locks": 1}, keys, 103034))
+	s := newTestSim(t, slotOf("spyro1", map[string]int{"level_locks": 1, "guidebook_fast_travel": 1}, keys, 103034))
 	playServed(s, holds)
 	reportHas(t, s, "Spyro 1: Sunny Flight: needs Spyro 1: Sunny Flight Key")
 	if s.Has("Spyro 1: Sunny Flight Complete") {

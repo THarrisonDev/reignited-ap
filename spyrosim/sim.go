@@ -1,6 +1,6 @@
 // Author: Tim Harrison
 // Created: 2026-09-26
-// Updated: 2026-11-13
+// Updated: 2026-12-22
 
 package main
 
@@ -104,12 +104,25 @@ func (s *Sim) Shut(l *Level) string {
 	return l.Game.rules.gate(s, l)
 }
 
+// guidebookFastTravel reports whether the slot has Guide Book hub travel on:
+// the per-game guidebook_fast_travel option, or Open World which implies it.
+// Slots from before the option existed lack the key and always had it on.
+func (s *Sim) guidebookFastTravel(g *Game) bool {
+	opts := s.opts(g).Options
+	if opts["open_world"] == 1 {
+		return true
+	}
+	on, ok := opts["guidebook_fast_travel"]
+	return !ok || on == 1
+}
+
 // hubOpen reports whether the level is a homeworld the player reaches on a
-// child level's key: the Guide Book marks the hub page visited when any of its
-// levels' keys arrives, and the jump to it only checks that it can load, so the
-// hub's own gate and its parent do not matter.
+// child level's key: with Guide Book fast travel on, the Guide Book marks the
+// hub page visited when any of its levels' keys arrives, and the jump to it
+// only checks that it can load, so the hub's own gate and its parent do not
+// matter.
 func (s *Sim) hubOpen(l *Level) bool {
-	if !l.IsHub {
+	if !l.IsHub || !s.guidebookFastTravel(l.Game) {
 		return false
 	}
 	keys := s.opts(l.Game).LevelKeys
