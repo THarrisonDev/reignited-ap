@@ -1,6 +1,6 @@
 // Author: Tim Harrison
 // Created: 2026-09-26
-// Updated: 2026-10-23
+// Updated: 2026-12-28
 
 // spyrosim plays a Spyro Reignited Trilogy slot against an Archipelago
 // server. It clears reachable levels, sends the checks checkd would send, and
@@ -94,6 +94,10 @@ func join(ctx context.Context, cfg config) (_ *player, err error) {
 	if err != nil {
 		return nil, err
 	}
+	v, err := clientVersion(root)
+	if err != nil {
+		return nil, err
+	}
 	c, err := connect(ctx, cfg.server)
 	if err != nil {
 		return nil, err
@@ -110,7 +114,7 @@ func join(ctx context.Context, cfg config) (_ *player, err error) {
 	if err != nil {
 		return nil, err
 	}
-	conn, err := c.connect(ctx, cfg.slot, cfg.password)
+	conn, err := c.connect(ctx, cfg.slot, cfg.password, v)
 	if err != nil {
 		return nil, err
 	}

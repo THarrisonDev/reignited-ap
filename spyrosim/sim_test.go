@@ -1,11 +1,15 @@
 // Author: Tim Harrison
 // Created: 2026-09-26
-// Updated: 2026-12-22
+// Updated: 2026-12-28
 
 package main
 
 import (
+	"os"
+	"path/filepath"
+	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -86,6 +90,48 @@ func TestLevelsSitUnderTheirHomeworld(t *testing.T) {
 			}
 		}
 	}
+}
+
+func TestClientVersionMeetsWorldFloor(t *testing.T) {
+	root, err := findRoot(".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := clientVersion(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Class != "Version" {
+		t.Errorf("version class %q", got.Class)
+	}
+	floor, err := worldClientFloor(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if slices.Compare([]int{got.Major, got.Minor, got.Build}, floor[:]) < 0 {
+		t.Errorf("Connect version %d.%d.%d is below the world floor %d.%d.%d",
+			got.Major, got.Minor, got.Build, floor[0], floor[1], floor[2])
+	}
+}
+
+// worldClientFloor reads required_client_version from world/__init__.py.
+func worldClientFloor(root string) ([3]int, error) {
+	var floor [3]int
+	b, err := os.ReadFile(filepath.Join(root, "world/__init__.py"))
+	if err != nil {
+		return floor, err
+	}
+	re := regexp.MustCompile(`required_client_version\s*=\s*\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\)`)
+	m := re.FindSubmatch(b)
+	if m == nil {
+		return floor, os.ErrNotExist
+	}
+	for i := range floor {
+		if floor[i], err = strconv.Atoi(string(m[i+1])); err != nil {
+			return floor, err
+		}
+	}
+	return floor, nil
 }
 
 func TestSpyro1VanillaReachesEverything(t *testing.T) {
@@ -462,6 +508,36 @@ func TestSpyro1FlightCompleteHoldsAnItem(t *testing.T) {
 	}
 	if s.Has("Spyro 1: Sunny Flight Complete") {
 		t.Error("the flight's own event item was granted")
+	}
+}
+
+func TestSpyro1HubChecksWaitForTheirCompletions(t *testing.T) {
+	s := newTestSim(t, slotOf("spyro1", map[string]int{"goal": 0}, nil, 103034))
+	g := s.game("spyro1")
+	hub := levelNamed(t, s, "Gnorc Gnexus")
+	want := map[string]string{
+		"Spyro 1: Gnorc Gnexus: 25% Gems":    "",
+		"Spyro 1: Gnorc Gnexus: 50% Gems":    "needs Spyro 1: Gnorc Cove Complete",
+		"Spyro 1: Gnorc Gnexus: 75% Gems":    "needs Spyro 1: Twilight Harbor Complete",
+		"Spyro 1: Gnorc Gnexus: All Gems":    "needs Spyro 1: Twilight Harbor Complete",
+		"Spyro 1: Gnorc Gnexus: Free Delbin": "",
+		"Spyro 1: Gnorc Gnexus: Free Magnus": "needs Spyro 1: Gnasty Gnorc Defeated",
+	}
+	seen := map[string]bool{}
+	for _, c := range hub.Checks {
+		why, ok := want[c.Location]
+		if !ok {
+			continue
+		}
+		seen[c.Location] = true
+		if got := g.rules.need(s, hub, c); got != why {
+			t.Errorf("%s: %q, want %q", c.Location, got, why)
+		}
+	}
+	for loc := range want {
+		if !seen[loc] {
+			t.Errorf("Gnorc Gnexus lacks %s", loc)
+		}
 	}
 }
 

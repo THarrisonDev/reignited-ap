@@ -78,6 +78,10 @@ keeps its logs and spoiler.
   `spyro2.json` and `spyro3.json` give the homeworlds and all gate data.
 - Items are named through the server's data package, and options, level keys,
   balloonist costs and goals come from slot data.
+- The Connect version is read from the mod's
+  `client/ue4ss_mod/srt_bridge/Scripts/ap_client.lua`, so the simulator
+  reports what a real client does and meets the world's
+  `required_client_version` floor without a copy.
 
 ## What the player obeys
 
@@ -93,6 +97,10 @@ All games: a level opens when its homeworld is open and its key has arrived
     complete, Twilight Harbor needs Gnorc Cove plus Gnorc Gnexus Delbin, and
     Gnasty Gnorc needs Twilight Harbor. Gnasty's Loot needs Gnasty, 80
     dragons, 12 eggs and 12000 gems.
+  - Gnorc Gnexus's hub checks are gated in the game: 50% Gems needs Gnorc Cove
+    Complete, 75% Gems and All Gems need Twilight Harbor Complete, and Free
+    Magnus needs Gnasty Gnorc Defeated (25% Gems and Free Delbin are there on
+    entry).
   - Completion locations are sent when checkd would send them: a level's
     Complete when its exit is reached, a boss's Defeated when it dies, a
     flight's Complete when all 4 target sets are cleared (playing the level

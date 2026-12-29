@@ -1,6 +1,6 @@
 // Author: Tim Harrison
 // Created: 2026-09-26
-// Updated: 2026-10-11
+// Updated: 2026-12-28
 
 package main
 
@@ -31,6 +31,15 @@ type netItem struct {
 type apPlayer struct {
 	Slot  int    `json:"slot"`
 	Alias string `json:"alias"`
+}
+
+// version is the client version object the server compares with the world's
+// required_client_version floor.
+type version struct {
+	Major int    `json:"major"`
+	Minor int    `json:"minor"`
+	Build int    `json:"build"`
+	Class string `json:"class"`
 }
 
 // connect dials an Archipelago websocket server at host, defaulting the port to
@@ -163,7 +172,7 @@ type connected struct {
 	SlotData         SlotData   `json:"slot_data"`
 }
 
-func (c *apClient) connect(ctx context.Context, slot, password string) (connected, error) {
+func (c *apClient) connect(ctx context.Context, slot, password string, v version) (connected, error) {
 	var conn connected
 	err := c.send(ctx, map[string]any{
 		"cmd":            "Connect",
@@ -171,7 +180,7 @@ func (c *apClient) connect(ctx context.Context, slot, password string) (connecte
 		"name":           slot,
 		"password":       password,
 		"uuid":           fmt.Sprintf("spyrosim-%x", time.Now().UnixNano()),
-		"version":        map[string]any{"major": 0, "minor": 6, "build": 7, "class": "Version"},
+		"version":        v,
 		"items_handling": 7,
 		"tags":           []string{},
 		"slot_data":      true,

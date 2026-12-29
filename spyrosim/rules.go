@@ -1,12 +1,13 @@
 // Author: Tim Harrison
 // Created: 2026-09-26
-// Updated: 2026-10-23
+// Updated: 2026-12-28
 
 package main
 
 import (
 	"fmt"
 	"strconv"
+	"strings"
 )
 
 // needDone wants every named location of the game collected.
@@ -94,14 +95,29 @@ func lootGate(s *Sim, g *Game) string {
 	return atLeast("gems", s.gemCount(g), 12000)
 }
 
+// hubGates are the Gnorc Gnexus checks the game gates internally: the first
+// dragon head opens after Gnorc Cove, the second after Twilight Harbor, and
+// Magnus only appears once Gnasty Gnorc is defeated.
+var hubGates = map[string]string{
+	"Gnorc Gnexus: 50% Gems":    "Gnorc Cove Complete",
+	"Gnorc Gnexus: 75% Gems":    "Twilight Harbor Complete",
+	"Gnorc Gnexus: All Gems":    "Twilight Harbor Complete",
+	"Gnorc Gnexus: Free Magnus": "Gnasty Gnorc Defeated",
+}
+
 // need mirrors when checkd sends a Spyro 1 event location: a level's Complete
 // once its exit vortex is reached, a boss's Defeated once it dies, a flight's
 // Complete once all 4 target sets are cleared (a real check holding a shuffled
 // item, not an event), all of which playing the level does; Gnasty's Loot
-// Complete only once the Loot's gems are all collected.
+// Complete only once the Loot's gems are all collected. Gnorc Gnexus's hub
+// checks need the completion the game hides them behind.
 func (spyro1) need(s *Sim, l *Level, c Check) string {
 	if c.Type == KindEvent && l.Type == "BONUS" {
 		return atLeast("percent of "+l.Name+" gems", s.gems[l], 100)
+	}
+	g := l.Game
+	if need, ok := hubGates[strings.TrimPrefix(c.Location, g.Prefix)]; ok {
+		return needDone(s, g, need)
 	}
 	return ""
 }

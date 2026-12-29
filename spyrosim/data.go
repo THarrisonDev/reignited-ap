@@ -1,6 +1,6 @@
 // Author: Tim Harrison
 // Created: 2026-09-26
-// Updated: 2026-10-11
+// Updated: 2026-12-28
 
 package main
 
@@ -10,12 +10,38 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
+	"strconv"
 )
 
 const (
-	locationsFile = "client/checkd/locations.json"
-	dataFile      = "world/data/%s.json"
+	locationsFile     = "client/checkd/locations.json"
+	dataFile          = "world/data/%s.json"
+	clientVersionFile = "client/ue4ss_mod/srt_bridge/Scripts/ap_client.lua"
 )
+
+var clientVersionRe = regexp.MustCompile(`client_version\s*=\s*\{\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*\}`)
+
+// clientVersion reads the version the mod reports at ConnectSlot, which is
+// what the world's required_client_version gates, so the simulator connects as
+// a real client does.
+func clientVersion(root string) (version, error) {
+	b, err := os.ReadFile(filepath.Join(root, clientVersionFile))
+	if err != nil {
+		return version{}, err
+	}
+	m := clientVersionRe.FindSubmatch(b)
+	if m == nil {
+		return version{}, fmt.Errorf("%s: no client_version", clientVersionFile)
+	}
+	var parts [3]int
+	for i := range parts {
+		if parts[i], err = strconv.Atoi(string(m[i+1])); err != nil {
+			return version{}, fmt.Errorf("%s: %w", clientVersionFile, err)
+		}
+	}
+	return version{Major: parts[0], Minor: parts[1], Build: parts[2], Class: "Version"}, nil
+}
 
 // Kind enumerates the check kinds in checkd's locations.json (the values
 // gen_locations.py writes); sim.go's count() maps counter kinds to these.
